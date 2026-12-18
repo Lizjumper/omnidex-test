@@ -233,5 +233,25 @@ if ("serviceWorker" in navigator) {
 }
 </script>
 
+<script>
+async function enableOmniDexNotifications() {
+  if (!("Notification" in window)) {
+    alert("Notifications are not supported here.");
+    return;
+  }
+
+  const permission = await Notification.requestPermission();
+
+  if (permission === "granted") {
+    alert("OmniDex notifications are allowed.");
+  } else {
+    alert("OmniDex notifications were not enabled.");
+  }
+}
+</script>
+<button type="button" onclick="enableOmniDexNotifications()">
+  Enable Notifications
+</button>
+
 </body>
 </html>
