@@ -224,5 +224,14 @@ setInterval(()=>{
  render("pod");
 },15000);
 </script>
+ 
+<script>
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("/sw.js")
+    .then(() => console.log("OmniDex notification worker registered"))
+    .catch(error => console.error("Worker registration failed:", error));
+}
+</script>
+
 </body>
 </html>
