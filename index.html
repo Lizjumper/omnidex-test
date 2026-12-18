@@ -1,0 +1,227 @@
+
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OmniDex Test</title>
+<style>
+body{font:16px system-ui;margin:0;background:#f2f5f3;color:#18392b}
+main{max-width:520px;margin:auto;padding:16px}
+header{background:linear-gradient(125deg,#ed8300 45%,#087744 45%);color:white;padding:24px;border-radius:18px;text-align:center}
+h1{margin:0}
+section{background:white;margin-top:15px;padding:18px;border-radius:15px;border-top:6px solid #168b54;box-shadow:0 2px 10px #0001}
+section.grace{border-color:#ce2424;background:white}
+section.expired{border-color:#ce2424;background:#fff0f0}
+section.amber{border-color:#e8a100}
+h2{margin:0}
+.count{font-size:32px;font-weight:750;margin:12px 0}
+.grace .count,.grace .status,.expired .count,.expired .status{color:#c92323;font-weight:800}
+.amber .count{color:#ad7100}
+button{background:#087744;color:white;border:0;border-radius:10px;padding:12px;margin:5px 5px 5px 0;font-size:15px;cursor:pointer}
+input{font:inherit;padding:8px;max-width:95%;margin:6px 0}
+.muted{color:#5a665e;font-size:14px}
+.notice{background:#fff4d7;padding:12px;border-radius:10px;margin-top:14px}
+.row{margin-top:12px}
+label{display:block}
+</style>
+</head>
+<body>
+<main>
+<header>
+<h1>OmniDex</h1>
+<div>Independent test version · sample data only</div>
+</header>
+
+<section id="dexSection">
+<h2>Dexcom G7</h2>
+<div id="dexstatus" class="status muted"></div>
+<div id="dexcount" class="count"></div>
+<div id="dexdetail" class="muted"></div>
+<div class="row">
+<button onclick="preview('dex','active')">Preview active</button>
+<button onclick="preview('dex','grace')">Preview grace period</button>
+<button onclick="preview('dex','expired')">Preview expired</button>
+</div>
+<label>Or enter last sensor start date/time:
+<input id="dexstart" type="datetime-local" onchange="manual('dex')">
+</label>
+</section>
+
+<section id="podSection">
+<h2>Omnipod 5</h2>
+<div id="podstatus" class="status muted"></div>
+<div id="podcount" class="count"></div>
+<div id="poddetail" class="muted"></div>
+<div class="row">
+<button onclick="preview('pod','active')">Preview active</button>
+<button onclick="preview('pod','grace')">Preview grace period</button>
+<button onclick="preview('pod','expired')">Preview expired</button>
+</div>
+<label>Or enter last pod start date/time:
+<input id="podstart" type="datetime-local" onchange="manual('pod')">
+</label>
+<div class="muted">Sample only; no family data is connected.</div>
+</section>
+
+<section>
+<h2>Reminder settings (test)</h2>
+<p>Choose multiple reminders for each device. Choices are saved in this browser. Automatic delivery is not enabled yet.</p>
+
+<div class="row">
+<strong>Dexcom reminders</strong>
+<div class="muted">Choose any combination:</div>
+<label><input type="checkbox" class="reminder-check" data-device="dexcom" value="24" onchange="saveReminders()"> 24 hours before</label>
+<label><input type="checkbox" class="reminder-check" data-device="dexcom" value="12" onchange="saveReminders()"> 12 hours before</label>
+<label><input type="checkbox" class="reminder-check" data-device="dexcom" value="2" onchange="saveReminders()"> 2 hours before</label>
+<label><input type="checkbox" class="reminder-check" data-device="dexcom" value="1" onchange="saveReminders()"> 1 hour before</label>
+</div>
+
+<div class="row">
+<strong>Omnipod reminders</strong>
+<div class="muted">Choose any combination:</div>
+<label><input type="checkbox" class="reminder-check" data-device="omnipod" value="24" onchange="saveReminders()"> 24 hours before</label>
+<label><input type="checkbox" class="reminder-check" data-device="omnipod" value="12" onchange="saveReminders()"> 12 hours before</label>
+<label><input type="checkbox" class="reminder-check" data-device="omnipod" value="2" onchange="saveReminders()"> 2 hours before</label>
+<label><input type="checkbox" class="reminder-check" data-device="omnipod" value="1" onchange="saveReminders()"> 1 hour before</label>
+</div>
+
+<div id="savedReminders" class="muted"></div>
+<button onclick="testNotification()">Enable and test notification</button>
+<div id="notifyStatus" class="muted">Not tested yet.</div>
+<p class="muted">This button requests a manual test notification. Automatic reminders when the app is closed still require a push server.</p>
+</section>
+
+<div class="notice">
+<strong>Practice version only.</strong> No login, syncing, or connection to Bohdan's live app. Never use these demo timers for medical decisions. Follow official Dexcom and Omnipod alerts and device instructions.
+</div>
+</main>
+
+<script>
+const H=3600000,D=24*H;
+const $=id=>document.getElementById(id);
+let ends={
+ dex:Date.now()+30*H,
+ pod:Date.now()+52*H
+};
+const grace={dex:12*H,pod:8*H};
+const labels={dex:"sensor",pod:"pod"};
+
+function duration(ms){
+ let m=Math.max(0,Math.ceil(ms/60000));
+ return Math.floor(m/1440)+"d "+
+        Math.floor(m%1440/60)+"h "+
+        m%60+"m";
+}
+
+function render(device){
+ const now=Date.now();
+ const diff=ends[device]-now;
+ const remaining=ends[device]+grace[device]-now;
+ const section=$(device==="dex"?"dexSection":"podSection");
+ const status=$(device+"status");
+ const count=$(device+"count");
+ const detail=$(device+"detail");
+
+ section.classList.remove("grace","expired","amber");
+
+ if(diff>0){
+   status.textContent=diff<=24*H?"Expiring soon":"Active";
+   count.textContent=duration(diff);
+   detail.textContent="Regular session ends: "+
+      new Date(ends[device]).toLocaleString();
+   if(diff<=24*H)section.classList.add("amber");
+ }else if(remaining>0){
+   section.classList.add("grace");
+   status.textContent="GRACE PERIOD";
+   count.textContent=duration(remaining)+" remaining";
+   detail.textContent="Regular session ended: "+
+      new Date(ends[device]).toLocaleString();
+ }else{
+   section.classList.add("expired");
+   status.textContent="EXPIRED";
+   count.textContent="Expired";
+   detail.textContent="Grace period ended: "+
+      new Date(ends[device]+grace[device]).toLocaleString();
+ }
+}
+
+function preview(device,type){
+ ends[device]=Date.now()+
+  (type==="active"?40*H:
+   type==="grace"?-3*H:
+   -(grace[device]+H));
+ $(device+"start").value="";
+ render(device);
+}
+
+function manual(device){
+ const t=new Date($(device+"start").value).getTime();
+ if(Number.isFinite(t)){
+   ends[device]=t+(device==="dex"?10*D:72*H);
+   render(device);
+ }
+}
+
+function saveReminders(){
+ const settings={};
+ for(const device of ["dexcom","omnipod"]){
+   settings[device]=Array.from(
+    document.querySelectorAll(
+      '.reminder-check[data-device="'+device+'"]:checked'
+    )
+   ).map(el=>Number(el.value));
+ }
+ try{
+  localStorage.setItem("omnidex_test_reminders",JSON.stringify(settings));
+  $("savedReminders").textContent=
+   "Reminder choices saved in this browser.";
+ }catch(e){
+  $("savedReminders").textContent=
+   "Unable to save preferences.";
+ }
+}
+
+function loadReminders(){
+ let settings={dexcom:[24,2,1],omnipod:[24,2,1]};
+ try{
+  const saved=localStorage.getItem("omnidex_test_reminders");
+  if(saved)settings=JSON.parse(saved);
+ }catch(e){}
+ document.querySelectorAll(".reminder-check").forEach(el=>{
+  el.checked=Array.isArray(settings[el.dataset.device]) &&
+   settings[el.dataset.device].includes(Number(el.value));
+ });
+}
+
+async function testNotification(){
+ const status=$("notifyStatus");
+ if(!("Notification" in window)){
+  status.textContent="Notifications not supported in this browser.";
+  return;
+ }
+ try{
+  const permission=await Notification.requestPermission();
+  if(permission==="granted"){
+   new Notification("OmniDex test reminder",{
+    body:"This is a test only. No real device expiration is being monitored."
+   });
+   status.textContent="Test notification requested.";
+  }else{
+   status.textContent="Notification permission: "+permission;
+  }
+ }catch(e){
+  status.textContent="Test failed: "+e.message;
+ }
+}
+
+loadReminders();
+render("dex");
+render("pod");
+setInterval(()=>{
+ render("dex");
+ render("pod");
+},15000);
+</script>
+</body>
+</html>
